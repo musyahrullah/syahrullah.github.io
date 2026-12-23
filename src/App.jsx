@@ -217,15 +217,20 @@ function App() {
       }, 750);
     };
 
+    const isAtTop = () => window.scrollY <= 8;
+    const isAtBottom = () =>
+      window.scrollY + window.innerHeight >=
+      document.documentElement.scrollHeight - 8;
+
     const handleWheel = (event) => {
       if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
         return;
       }
 
-      if (event.deltaY > 35) {
+      if (event.deltaY > 35 && isAtBottom()) {
         event.preventDefault();
         goToPage(currentIndex + 1);
-      } else if (event.deltaY < -35) {
+      } else if (event.deltaY < -35 && isAtTop()) {
         event.preventDefault();
         goToPage(currentIndex - 1);
       }
@@ -242,18 +247,18 @@ function App() {
       const distance = touchStartRef.current - touchEnd;
       touchStartRef.current = null;
 
-      if (distance > 70) {
+      if (distance > 70 && isAtBottom()) {
         goToPage(currentIndex + 1);
-      } else if (distance < -70) {
+      } else if (distance < -70 && isAtTop()) {
         goToPage(currentIndex - 1);
       }
     };
 
     const handleKeyboard = (event) => {
-      if (event.key === "PageDown" || event.key === "ArrowDown") {
+      if (event.key === "PageDown" && isAtBottom()) {
         event.preventDefault();
         goToPage(currentIndex + 1);
-      } else if (event.key === "PageUp" || event.key === "ArrowUp") {
+      } else if (event.key === "PageUp" && isAtTop()) {
         event.preventDefault();
         goToPage(currentIndex - 1);
       }
