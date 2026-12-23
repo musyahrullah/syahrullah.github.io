@@ -217,48 +217,80 @@ function App() {
       }, 750);
     };
 
-    const isAtTop = () => window.scrollY <= 8;
-    const isAtBottom = () =>
-      window.scrollY + window.innerHeight >=
-      document.documentElement.scrollHeight - 8;
+    const getScrollState = () => {
+      const scroller = document.scrollingElement || document.documentElement;
+      const scrollTop = scroller.scrollTop;
+      const scrollHeight = Math.max(
+        scroller.scrollHeight,
+        document.body.scrollHeight,
+      );
+      const viewportHeight = scroller.clientHeight || window.innerHeight;
+      const tolerance = 24;
+
+      return {
+        atTop: scrollTop <= tolerance,
+        atBottom: scrollTop + viewportHeight >= scrollHeight - tolerance,
+      };
+    };
 
     const handleWheel = (event) => {
       if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
         return;
       }
 
-      if (event.deltaY > 35 && isAtBottom()) {
+      const { atTop, atBottom } = getScrollState();
+      if (event.deltaY > 35 && atBottom) {
         event.preventDefault();
         goToPage(currentIndex + 1);
-      } else if (event.deltaY < -35 && isAtTop()) {
+      } else if (event.deltaY < -35 && atTop) {
         event.preventDefault();
         goToPage(currentIndex - 1);
       }
     };
 
     const handleTouchStart = (event) => {
-      touchStartRef.current = event.touches[0]?.clientY ?? null;
+      const touch = event.touches[0];
+      if (!touch || event.touches.length !== 1) {
+        touchStartRef.current = null;
+        return;
+      }
+
+      touchStartRef.current = {
+        x: touch.clientX,
+        y: touch.clientY,
+        ...getScrollState(),
+      };
     };
 
     const handleTouchEnd = (event) => {
       if (touchStartRef.current === null) return;
 
-      const touchEnd = event.changedTouches[0]?.clientY ?? touchStartRef.current;
-      const distance = touchStartRef.current - touchEnd;
-      touchStartRef.current = null;
+      const touch = event.changedTouches[0];
+      if (!touch) return;
 
-      if (distance > 70 && isAtBottom()) {
+      const { x, y, atTop, atBottom } = touchStartRef.current;
+      const distance = y - touch.clientY;
+      const horizontalDistance = Math.abs(x - touch.clientX);
+      touchStartRef.current = null;
+      const scrollState = getScrollState();
+
+      if (Math.abs(distance) < 70 || Math.abs(distance) <= horizontalDistance) {
+        return;
+      }
+
+      if (distance > 0 && (atBottom || scrollState.atBottom)) {
         goToPage(currentIndex + 1);
-      } else if (distance < -70 && isAtTop()) {
+      } else if (distance < 0 && (atTop || scrollState.atTop)) {
         goToPage(currentIndex - 1);
       }
     };
 
     const handleKeyboard = (event) => {
-      if (event.key === "PageDown" && isAtBottom()) {
+      const { atTop, atBottom } = getScrollState();
+      if (event.key === "PageDown" && atBottom) {
         event.preventDefault();
         goToPage(currentIndex + 1);
-      } else if (event.key === "PageUp" && isAtTop()) {
+      } else if (event.key === "PageUp" && atTop) {
         event.preventDefault();
         goToPage(currentIndex - 1);
       }
