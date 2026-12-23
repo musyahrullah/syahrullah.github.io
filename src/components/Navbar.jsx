@@ -99,7 +99,7 @@ const Navbar = ({ onNavigate, currentPage }) => {
             event.preventDefault();
             onNavigate("beranda");
           }}
-          className="flex justify-center leading-none md:absolute md:inset-x-0 md:top-7"
+          className="order-2 flex justify-center leading-none md:order-none md:absolute md:inset-x-0 md:top-7"
           aria-label="Kembali ke beranda"
         >
           <span className="group inline-flex h-11 max-w-full items-baseline justify-center whitespace-nowrap select-none md:h-12">
@@ -114,7 +114,7 @@ const Navbar = ({ onNavigate, currentPage }) => {
 
         <button
           type="button"
-          className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 transition hover:bg-white/10 md:hidden"
+          className="order-1 flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 transition hover:bg-white/10 md:hidden"
           onClick={() => setMenuOpen((open) => !open)}
           aria-expanded={menuOpen}
           aria-label={menuOpen ? "Tutup navigasi" : "Buka navigasi"}
