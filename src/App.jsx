@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image, { listProyek, listTools } from "./data";
 import Navbar from "./components/Navbar";
 
@@ -169,6 +169,8 @@ function App() {
   const [activeCertificateTab, setActiveCertificateTab] = useState(
     certificateGroups[0].id,
   );
+  const scrollLockedRef = useRef(false);
+  const touchStartRef = useRef(null);
   const activeCertificateGroup = certificateGroups.find(
     (group) => group.id === activeCertificateTab,
   );
@@ -184,13 +186,91 @@ function App() {
       window.removeEventListener("popstate", handleHistoryNavigation);
   }, []);
 
-  const navigate = (page) => {
-    if (!pageNames.includes(page) || page === currentPage) return;
+  const navigate = useCallback(
+    (page) => {
+      if (!pageNames.includes(page) || page === currentPage) return;
 
-    window.history.pushState(null, "", `#/${page}`);
-    setCurrentPage(page);
-    window.scrollTo(0, 0);
-  };
+      window.history.pushState(null, "", `#/${page}`);
+      setCurrentPage(page);
+      window.scrollTo(0, 0);
+    },
+    [currentPage],
+  );
+
+  useEffect(() => {
+    const currentIndex = pageNames.indexOf(currentPage);
+
+    const goToPage = (nextIndex) => {
+      if (
+        scrollLockedRef.current ||
+        nextIndex < 0 ||
+        nextIndex >= pageNames.length
+      ) {
+        return;
+      }
+
+      scrollLockedRef.current = true;
+      navigate(pageNames[nextIndex]);
+
+      window.setTimeout(() => {
+        scrollLockedRef.current = false;
+      }, 750);
+    };
+
+    const handleWheel = (event) => {
+      if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+        return;
+      }
+
+      if (event.deltaY > 35) {
+        event.preventDefault();
+        goToPage(currentIndex + 1);
+      } else if (event.deltaY < -35) {
+        event.preventDefault();
+        goToPage(currentIndex - 1);
+      }
+    };
+
+    const handleTouchStart = (event) => {
+      touchStartRef.current = event.touches[0]?.clientY ?? null;
+    };
+
+    const handleTouchEnd = (event) => {
+      if (touchStartRef.current === null) return;
+
+      const touchEnd = event.changedTouches[0]?.clientY ?? touchStartRef.current;
+      const distance = touchStartRef.current - touchEnd;
+      touchStartRef.current = null;
+
+      if (distance > 70) {
+        goToPage(currentIndex + 1);
+      } else if (distance < -70) {
+        goToPage(currentIndex - 1);
+      }
+    };
+
+    const handleKeyboard = (event) => {
+      if (event.key === "PageDown" || event.key === "ArrowDown") {
+        event.preventDefault();
+        goToPage(currentIndex + 1);
+      } else if (event.key === "PageUp" || event.key === "ArrowUp") {
+        event.preventDefault();
+        goToPage(currentIndex - 1);
+      }
+    };
+
+    window.addEventListener("wheel", handleWheel, { passive: false });
+    window.addEventListener("touchstart", handleTouchStart, { passive: true });
+    window.addEventListener("touchend", handleTouchEnd, { passive: true });
+    window.addEventListener("keydown", handleKeyboard);
+
+    return () => {
+      window.removeEventListener("wheel", handleWheel);
+      window.removeEventListener("touchstart", handleTouchStart);
+      window.removeEventListener("touchend", handleTouchEnd);
+      window.removeEventListener("keydown", handleKeyboard);
+    };
+  }, [currentPage, navigate]);
 
   return (
     <>
