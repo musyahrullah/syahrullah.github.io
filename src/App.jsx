@@ -228,7 +228,7 @@ function App() {
 
       window.setTimeout(() => {
         scrollLockedRef.current = false;
-      }, 1900);
+      }, 750);
     };
 
     const getScrollState = () => {
