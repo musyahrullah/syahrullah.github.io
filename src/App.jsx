@@ -166,28 +166,18 @@ function ProjectImageCarousel({ proyek }) {
 
 function App() {
   const [currentPage, setCurrentPage] = useState(getCurrentPage);
-  const [transitionDirection, setTransitionDirection] = useState("down");
   const [activeCertificateTab, setActiveCertificateTab] = useState(
     certificateGroups[0].id,
   );
   const scrollLockedRef = useRef(false);
   const touchStartRef = useRef(null);
-  const previousPageRef = useRef(currentPage);
   const activeCertificateGroup = certificateGroups.find(
     (group) => group.id === activeCertificateTab,
   );
 
   useEffect(() => {
     const handleHistoryNavigation = () => {
-      const nextPage = getCurrentPage();
-      const direction =
-        pageNames.indexOf(nextPage) >=
-        pageNames.indexOf(previousPageRef.current)
-          ? "down"
-          : "up";
-      previousPageRef.current = nextPage;
-      setTransitionDirection(direction);
-      setCurrentPage(nextPage);
+      setCurrentPage(getCurrentPage());
       window.scrollTo(0, 0);
     };
 
@@ -200,10 +190,6 @@ function App() {
     (page) => {
       if (!pageNames.includes(page) || page === currentPage) return;
 
-      setTransitionDirection(
-        pageNames.indexOf(page) > pageNames.indexOf(currentPage) ? "down" : "up",
-      );
-      previousPageRef.current = page;
       window.history.pushState(null, "", `#/${page}`);
       setCurrentPage(page);
       window.scrollTo(0, 0);
@@ -327,10 +313,7 @@ function App() {
     <>
       <Navbar onNavigate={navigate} currentPage={currentPage} />
       <main className="overflow-hidden pt-16 transition-[padding] duration-300 md:pl-[var(--sidebar-width,7rem)] md:pt-0">
-        <div
-          key={currentPage}
-          className={`page-slide-in-${transitionDirection}`}
-        >
+        <div key={currentPage}>
           {currentPage === "beranda" && (
             <section id="beranda" className="relative min-h-screen pt-28">
               <div className="hero-glow absolute right-[-8rem] top-20 h-72 w-72 rounded-full bg-violet-600/20 blur-[100px]" />
