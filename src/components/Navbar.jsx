@@ -80,8 +80,8 @@ const Navbar = ({ onNavigate, currentPage }) => {
         menuOpen ? "h-auto" : "h-16"
       } md:h-auto md:w-28 ${
         hasScrolled
-          ? "bg-zinc-950/95 shadow-lg shadow-black/10 backdrop-blur-xl md:shadow-none"
-          : "bg-zinc-950/90 backdrop-blur-xl md:bg-transparent"
+          ? "bg-zinc-950/95 shadow-lg shadow-black/10 backdrop-blur-xl md:shadow-none md:backdrop-blur-none"
+          : "bg-zinc-950/90 backdrop-blur-xl md:bg-transparent md:backdrop-blur-none"
       }`}
     >
       {menuOpen && (

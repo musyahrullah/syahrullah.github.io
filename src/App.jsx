@@ -9,6 +9,24 @@ const getCurrentPage = () => {
   return pageNames.includes(page) ? page : "beranda";
 };
 
+const scrollToPage = (target, behavior = "smooth") => {
+  let top = 0;
+  let element = target;
+  while (element) {
+    top += element.offsetTop;
+    element = element.offsetParent;
+  }
+
+  const scrollMargin = Number.parseFloat(
+    window.getComputedStyle(target).scrollMarginTop,
+  );
+
+  window.scrollTo({
+    top: Math.max(0, top - (Number.isNaN(scrollMargin) ? 0 : scrollMargin)),
+    behavior,
+  });
+};
+
 const skillGroups = [
   {
     title: "Web Development",
@@ -115,6 +133,8 @@ function ProjectImageCarousel({ proyek }) {
             <img
               src={gambar}
               alt={`${proyek.nama} - foto ${index + 1}`}
+              loading="lazy"
+              decoding="async"
               className="aspect-video w-full rounded-2xl bg-black/20 object-contain"
             />
           </div>
@@ -166,156 +186,139 @@ function ProjectImageCarousel({ proyek }) {
 
 function App() {
   const [currentPage, setCurrentPage] = useState(getCurrentPage);
+  const currentPageRef = useRef(currentPage);
+  const mainRef = useRef(null);
   const [activeCertificateTab, setActiveCertificateTab] = useState(
     certificateGroups[0].id,
   );
-  const scrollLockedRef = useRef(false);
-  const touchStartRef = useRef(null);
   const activeCertificateGroup = certificateGroups.find(
     (group) => group.id === activeCertificateTab,
   );
 
   useEffect(() => {
+    const initialPage = getCurrentPage();
+    if (initialPage !== "beranda") {
+      const target = document.getElementById(initialPage);
+      if (target) scrollToPage(target, "auto");
+    }
+
     const handleHistoryNavigation = () => {
-      setCurrentPage(getCurrentPage());
-      window.scrollTo(0, 0);
+      const page = getCurrentPage();
+      const target = document.getElementById(page);
+      if (target) scrollToPage(target);
     };
 
     window.addEventListener("popstate", handleHistoryNavigation);
-    return () =>
+    return () => {
       window.removeEventListener("popstate", handleHistoryNavigation);
+    };
   }, []);
 
   const navigate = useCallback(
     (page) => {
-      if (!pageNames.includes(page) || page === currentPage) return;
+      if (!pageNames.includes(page)) return;
+      const target = document.getElementById(page);
+      if (!target) return;
 
-      window.history.pushState(null, "", `#/${page}`);
-      setCurrentPage(page);
-      window.scrollTo(0, 0);
+      if (getCurrentPage() !== page) {
+        window.history.pushState(null, "", `#/${page}`);
+      }
+
+      scrollToPage(target, "auto");
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        target.addEventListener(
+          "animationend",
+          (event) => {
+            if (event.animationName === "sidebar-navigation-fade-in") {
+              target.classList.remove("sidebar-navigation-fade-in");
+            }
+          },
+          { once: true },
+        );
+        target.classList.remove("sidebar-navigation-fade-in");
+        requestAnimationFrame(() =>
+          target.classList.add("sidebar-navigation-fade-in"),
+        );
+      }
     },
-    [currentPage],
+    [],
   );
 
   useEffect(() => {
-    const currentIndex = pageNames.indexOf(currentPage);
+    const updateCurrentPage = () => {
+      const activeLine = window.innerHeight * 0.35;
+      let activePage = pageNames[0];
 
-    const goToPage = (nextIndex) => {
-      if (
-        scrollLockedRef.current ||
-        nextIndex < 0 ||
-        nextIndex >= pageNames.length
-      ) {
-        return;
+      for (const page of pageNames) {
+        const section = document.getElementById(page);
+        if (section && section.getBoundingClientRect().top <= activeLine) {
+          activePage = page;
+        } else {
+          break;
+        }
       }
 
-      scrollLockedRef.current = true;
-      navigate(pageNames[nextIndex]);
-
-      window.setTimeout(() => {
-        scrollLockedRef.current = false;
-      }, 750);
-    };
-
-    const getScrollState = () => {
-      const scroller = document.scrollingElement || document.documentElement;
-      const scrollTop = scroller.scrollTop;
-      const scrollHeight = Math.max(
-        scroller.scrollHeight,
-        document.body.scrollHeight,
-      );
-      const viewportHeight = scroller.clientHeight || window.innerHeight;
-      const tolerance = 24;
-
-      return {
-        atTop: scrollTop <= tolerance,
-        atBottom: scrollTop + viewportHeight >= scrollHeight - tolerance,
-      };
-    };
-
-    const handleWheel = (event) => {
-      if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
-        return;
-      }
-
-      const { atTop, atBottom } = getScrollState();
-      if (event.deltaY > 35 && atBottom) {
-        event.preventDefault();
-        goToPage(currentIndex + 1);
-      } else if (event.deltaY < -35 && atTop) {
-        event.preventDefault();
-        goToPage(currentIndex - 1);
+      if (currentPageRef.current !== activePage) {
+        currentPageRef.current = activePage;
+        setCurrentPage(activePage);
+        if (getCurrentPage() !== activePage) {
+          window.history.replaceState(null, "", `#/${activePage}`);
+        }
       }
     };
 
-    const handleTouchStart = (event) => {
-      const touch = event.touches[0];
-      if (!touch || event.touches.length !== 1) {
-        touchStartRef.current = null;
-        return;
-      }
-
-      touchStartRef.current = {
-        x: touch.clientX,
-        y: touch.clientY,
-        ...getScrollState(),
-      };
-    };
-
-    const handleTouchEnd = (event) => {
-      if (touchStartRef.current === null) return;
-
-      const touch = event.changedTouches[0];
-      if (!touch) return;
-
-      const { x, y, atTop, atBottom } = touchStartRef.current;
-      const distance = y - touch.clientY;
-      const horizontalDistance = Math.abs(x - touch.clientX);
-      touchStartRef.current = null;
-      const scrollState = getScrollState();
-
-      if (Math.abs(distance) < 70 || Math.abs(distance) <= horizontalDistance) {
-        return;
-      }
-
-      if (distance > 0 && (atBottom || scrollState.atBottom)) {
-        goToPage(currentIndex + 1);
-      } else if (distance < 0 && (atTop || scrollState.atTop)) {
-        goToPage(currentIndex - 1);
-      }
-    };
-
-    const handleKeyboard = (event) => {
-      const { atTop, atBottom } = getScrollState();
-      if (event.key === "PageDown" && atBottom) {
-        event.preventDefault();
-        goToPage(currentIndex + 1);
-      } else if (event.key === "PageUp" && atTop) {
-        event.preventDefault();
-        goToPage(currentIndex - 1);
-      }
-    };
-
-    window.addEventListener("wheel", handleWheel, { passive: false });
-    window.addEventListener("touchstart", handleTouchStart, { passive: true });
-    window.addEventListener("touchend", handleTouchEnd, { passive: true });
-    window.addEventListener("keydown", handleKeyboard);
+    window.addEventListener("scroll", updateCurrentPage, { passive: true });
+    window.addEventListener("resize", updateCurrentPage);
 
     return () => {
-      window.removeEventListener("wheel", handleWheel);
-      window.removeEventListener("touchstart", handleTouchStart);
-      window.removeEventListener("touchend", handleTouchEnd);
-      window.removeEventListener("keydown", handleKeyboard);
+      window.removeEventListener("scroll", updateCurrentPage);
+      window.removeEventListener("resize", updateCurrentPage);
     };
-  }, [currentPage, navigate]);
+  }, []);
+
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main || !("IntersectionObserver" in window)) return;
+
+    const sections = [...main.querySelectorAll("[data-scroll-reveal]")];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        });
+      },
+      { threshold: 0.08 },
+    );
+
+    sections.forEach((section) => {
+      const { top, bottom } = section.getBoundingClientRect();
+      if (top < window.innerHeight && bottom > 0) {
+        section.classList.add("is-visible");
+      }
+      observer.observe(section);
+    });
+    main.classList.add("scroll-reveal-ready");
+
+    return () => {
+      observer.disconnect();
+      main.classList.remove("scroll-reveal-ready");
+    };
+  }, []);
 
   return (
     <>
       <Navbar onNavigate={navigate} currentPage={currentPage} />
-      <main className="overflow-hidden pt-16 transition-[padding] duration-300 md:pl-[var(--sidebar-width,7rem)] md:pt-0">
-        <div key={currentPage}>
-          {currentPage === "beranda" && (
-            <section id="beranda" className="relative min-h-screen pt-28">
+      <main
+        ref={mainRef}
+        className="overflow-x-clip pt-16 transition-[padding] duration-300 md:pl-[var(--sidebar-width,7rem)] md:pt-0"
+      >
+        <section
+          id="beranda"
+          data-scroll-reveal
+          className="relative min-h-screen pt-28"
+        >
               <div className="hero-glow absolute right-[-8rem] top-20 h-72 w-72 rounded-full bg-violet-600/20 blur-[100px]" />
 
               <div className="mx-auto grid min-h-[calc(100vh-7rem)] max-w-6xl items-center gap-12 px-5 pb-16 lg:grid-cols-[1.1fr_0.9fr]">
@@ -362,12 +365,13 @@ function App() {
                   </div>
                 </div>
               </div>
-            </section>
-          )}
+        </section>
 
-          {currentPage === "tentang" && (
-            <>
-              <section id="tentang" className="min-h-screen py-24 sm:py-32">
+        <section
+          id="tentang"
+          data-scroll-reveal
+          className="min-h-screen py-24 sm:py-32"
+        >
                 <div className="mx-auto max-w-6xl px-5">
                   <header className="mb-10">
                     <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-violet-400">
@@ -472,6 +476,8 @@ function App() {
                                         <img
                                           src={toolImage}
                                           alt=""
+                                          loading="lazy"
+                                          decoding="async"
                                           className="h-4 w-4 shrink-0 object-contain"
                                         />
                                       ) : (
@@ -616,12 +622,13 @@ function App() {
                     </section>
                   </div>
                 </div>
-              </section>
-            </>
-          )}
+        </section>
 
-          {currentPage === "proyek" && (
-            <section id="proyek" className="min-h-screen py-24 sm:py-32">
+        <section
+          id="proyek"
+          data-scroll-reveal
+          className="min-h-screen py-24 sm:py-32"
+        >
               <div className="mx-auto max-w-6xl px-5">
                 <div className="mb-12">
                   <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-violet-400">
@@ -658,14 +665,13 @@ function App() {
                   ))}
                 </div>
               </div>
-            </section>
-          )}
+        </section>
 
-          {currentPage === "sertifikat" && (
-            <section
-              id="sertifikat"
-              className="flex min-h-screen items-center py-24 sm:py-32"
-            >
+        <section
+          id="sertifikat"
+          data-scroll-reveal
+          className="flex min-h-screen items-center py-24 sm:py-32"
+        >
               <div className="mx-auto w-full max-w-6xl px-5">
                 <div className="mb-12">
                   <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-violet-400">
@@ -722,6 +728,8 @@ function App() {
                               <img
                                 src={certificate.src}
                                 alt={certificate.title}
+                                loading="lazy"
+                                decoding="async"
                                 className="aspect-square w-full rounded-xl border border-white/10 bg-zinc-950/30 p-2 object-contain transition duration-300 group-hover:border-violet-400/40"
                               />
                             </a>
@@ -736,11 +744,13 @@ function App() {
                   </section>
                 </div>
               </div>
-            </section>
-          )}
+        </section>
 
-          {currentPage === "kontak" && (
-            <section id="kontak" className="min-h-screen py-24 sm:py-32">
+        <section
+          id="kontak"
+          data-scroll-reveal
+          className="min-h-screen py-24 sm:py-32"
+        >
               <div className="mx-auto max-w-6xl px-5">
                 <header>
                   <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-violet-400">
@@ -806,9 +816,7 @@ function App() {
                   </div>
                 </div>
               </div>
-            </section>
-          )}
-        </div>
+        </section>
       </main>
     </>
   );
